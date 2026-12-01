@@ -17,16 +17,17 @@ int main(int argc, char *argv[]) {
     string arg = argv[i];
 
     if (arg == "--version" || arg == "-v") {
-      cout << "Radial App v0.2" << endl;
+      cout << "Radial App v0.4" << endl;
       return 0; // Exit early before QApplication is created
-    }
-
-    if (arg == "--help" || arg == "-h") {
+    } else if (arg == "--help" || arg == "-h") {
       cout << "Usage: ./crmenu [--version] [--help] [--add] [--remove]" << endl;
       return 0;
-    }
-
-    if (arg == "--add" || arg == "-a") {
+    } else if (arg == "--add" || arg == "-a") {
+      config.interactiveAdd();
+      return 0; // Exit cleanly without launching Wayland/Qt
+    } else if (arg == "--remove" || arg == "-r") {
+      config.interactiveRemove();
+      return 0;
     }
   }
   printf("config path: %s\n", config._CONFIG_PATH.c_str());

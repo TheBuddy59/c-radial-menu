@@ -19,6 +19,8 @@ public:
   Config(const Config &) = delete;
   Config &operator=(const Config &);
   static Config &getInstance();
+  void interactiveAdd();
+  void interactiveRemove();
 
   std::string _HOME;
   std::string _CONFIG_PATH;
