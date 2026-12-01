@@ -4,6 +4,7 @@
 #include <iomanip>
 #include <iostream>
 #include <nlohmann/json.hpp>
+#include <unordered_map>
 
 namespace fs = std::filesystem;
 using json = nlohmann::json;
@@ -76,10 +77,35 @@ Config::Config(std::string config_path)
 
       option obj;
       for (uint x = 0; x < to.size(); x++) {
-        obj.name = to[x]["name"].get<std::string>();
-        obj.command = to[x]["command"].get<std::string>();
-        obj.args = to[x]["args"].get<std::string>();
-        this->options.push_back(obj);
+        std::cout << to[x]["name"].get<std::string>() << std::endl;
+        if (to[x].contains("menu")) {
+          std::vector<option> subobjs;
+          json menu = to[x]["menu"].get<json>();
+          std::string name = to[x]["name"].get<std::string>();
+          obj.name = name;
+          obj.command = "SUBMENU";
+          obj.args = "";
+          this->options.push_back(obj);
+          obj.name = "back";
+          obj.command = "BACK";
+          obj.args = "";
+          subobjs.push_back(obj);
+          for (uint y = 0; y < menu.size(); y++) {
+            obj.name = menu[y]["name"].get<std::string>();
+            obj.command = menu[y]["command"].get<std::string>();
+            obj.args = menu[y]["args"].get<std::string>();
+            subobjs.push_back(obj);
+          }
+          submenu smen;
+          smen.name = name;
+          smen.menu = subobjs;
+          this->subMenus.emplace(name, smen);
+        } else {
+          obj.name = to[x]["name"].get<std::string>();
+          obj.command = to[x]["command"].get<std::string>();
+          obj.args = to[x]["args"].get<std::string>();
+          this->options.push_back(obj);
+        }
       }
     } catch (json::parse_error &err) {
       std::cerr << "json parse_error #" << err.id << std::endl

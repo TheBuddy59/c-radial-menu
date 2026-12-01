@@ -1,6 +1,4 @@
 #pragma once
-
-#include <QIcon>
 #include <QString>
 #include <QWidget>
 #include <qpainterpath.h>

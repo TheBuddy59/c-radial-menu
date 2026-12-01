@@ -2,6 +2,7 @@
 #include <QWidget>
 #include <config.h>
 #include <qwindow.h>
+#include <stack>
 #include <vector>
 
 class radialWindow : public QWidget {
@@ -12,6 +13,8 @@ public:
   virtual ~radialWindow() = default;
   RadialCard *addCard(const QString &label, const QIcon &icon = QIcon());
   void gencards(std::vector<option> options);
+  void clearCards();
+  void back();
 
 protected:
   void resizeEvent(QResizeEvent *event) override;
@@ -29,4 +32,8 @@ private:
   int m_wind = 150;
   int m_maxcards = 6;
   int m_currentPage = 0;
+  int m_scrollAccumulator = 0;
+  int m_scrollThreshold = 240;
+  std::vector<option> new_dat;
+  std::stack<std::vector<option>> old_dat;
 };
