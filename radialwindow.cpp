@@ -1,0 +1,226 @@
+#include "radialwindow.h"
+#include <LayerShellQt/window.h>
+#include <QByteArray>
+#include <QDebug>
+#include <QGuiApplication>
+#include <QList>
+#include <QLocalSocket>
+#include <QPainterPath>
+#include <QVBoxLayout>
+#include <cmath>
+#include <iostream>
+#include <qcontainerfwd.h>
+#include <qlocalsocket.h>
+#include <qlogging.h>
+#include <qmargins.h>
+#include <qobject.h>
+#include <qpa/qplatformnativeinterface.h>
+#include <qpainterpath.h>
+#include <qpoint.h>
+#include <qprocess.h>
+#include <sys/socket.h>
+#include <vector>
+
+radialWindow::radialWindow(QWidget *parent) : QWidget(parent) {
+  this->setAttribute(Qt::WA_TranslucentBackground);
+  this->setWindowFlags(Qt::FramelessWindowHint);
+  this->setFixedSize(150, 150);
+  this->createWinId();
+  QPoint position = this->get_cpos();
+  pos = position;
+  QWindow *winHandle = this->windowHandle();
+
+  if (winHandle) {
+    LayerShellQt::Window *layerWindow = LayerShellQt::Window::get(winHandle);
+    if (layerWindow) {
+      layerWindow->setLayer(LayerShellQt::Window::LayerTop);
+      layerWindow->setKeyboardInteractivity(
+          LayerShellQt::Window::KeyboardInteractivityOnDemand);
+      layerWindow->setAnchors(LayerShellQt::Window::Anchors(
+          LayerShellQt::Window::AnchorTop | LayerShellQt::Window::AnchorLeft));
+      layerWindow->setDesiredSize(QSize(150, 150));
+      layerWindow->setWantsToBeOnActiveScreen(true);
+      layerWindow->setMargins(QMargins(
+          position.x() - (layerWindow->desiredSize().width() / 2),
+          position.y() - (layerWindow->desiredSize().height() / 2), 0, 0));
+    }
+  }
+  QVBoxLayout *mainLayout = new QVBoxLayout(this);
+  mainLayout->setContentsMargins(0, 0, 0, 0);
+  QWidget *container = new QWidget(this);
+  container->setObjectName("MainContainer");
+  container->setStyleSheet("QWidget#MainContainer {"
+                           "  background-color: rgba(0,0,0,128);"
+                           "  border-radius: 75px;"
+                           "  opacity: .5;"
+                           "}");
+  mainLayout->addWidget(container);
+}
+void radialWindow::resizeEvent(QResizeEvent *event) {
+  QWidget::resizeEvent(event);
+  updateCardPositions();
+}
+
+RadialCard *radialWindow::addCard(const QString &label, const QIcon &icon) {
+  auto *card = new RadialCard(label, icon, this);
+  m_cards.append(card);
+  card->show();
+  card->raise(); // Ensures card is always above background widgets
+  updateCardPositions();
+  return card;
+}
+void radialWindow::showEvent(QShowEvent *event) {
+  QWidget::showEvent(event);
+
+  QWindow *winHandle = this->windowHandle();
+  if (!winHandle)
+    return;
+
+  LayerShellQt::Window *layerWindow = LayerShellQt::Window::get(winHandle);
+  if (!layerWindow)
+    return;
+
+  QPoint pos = this->get_cpos();
+  int w = this->width();
+  int h = this->height();
+
+  layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
+  layerWindow->setExclusiveZone(-1);
+  layerWindow->setAnchors(LayerShellQt::Window::Anchors(
+      LayerShellQt::Window::AnchorTop | LayerShellQt::Window::AnchorLeft));
+  layerWindow->setDesiredSize(QSize(w, h));
+  layerWindow->setMargins(QMargins(pos.x() - (w / 2), pos.y() - (h / 2), 0, 0));
+
+  // Force the Wayland surface to commit the updated margins immediately
+  winHandle->requestUpdate();
+}
+
+void radialWindow::updateCardPositions() {
+  if (m_cards.isEmpty())
+    return;
+  QPoint center = rect().center();
+  double angleStep = (2.0 * M_PI) / m_cards.size();
+  double startAngle = -M_PI / 2.0; // Start at 12 o'clock (top)
+  qDebug() << m_cards.size();
+
+  for (int i = 0; i < m_cards.size(); ++i) {
+    double angle = startAngle + (i * angleStep);
+
+    // Polar to Cartesian conversion
+    int cardCenterX = center.x() + static_cast<int>(m_menuRadius * qCos(angle));
+    int cardCenterY = center.y() + static_cast<int>(m_menuRadius * qSin(angle));
+
+    // Offset by half the card's size so the card is centered on the point
+    RadialCard *card = m_cards[i];
+    QPainterPath path = card->createShapePath(center, angleStep, i, angle);
+    double midAngle = angle + (angleStep / 2.0);
+    double labelRadius = m_menuRadius * 0.65; // 65% out from center
+    QPointF labelPos(center.x() + labelRadius * qCos(midAngle),
+                     center.y() + labelRadius * qSin(midAngle));
+
+    // 3. Pass the path and label position to your card
+    card->setGeometry(rect()); // Card covers the circle area
+    card->show();
+  }
+}
+void radialWindow::initWaylandLayerShell() {
+  this->show();
+
+  QWindow *window = this->windowHandle();
+  if (window) {
+    QPlatformNativeInterface *native = qApp->platformNativeInterface();
+
+    void *surface = native->nativeResourceForWindow("surface", window);
+    if (surface) {
+    }
+  }
+}
+#include <QApplication>
+#include <QKeyEvent>
+
+void radialWindow::keyPressEvent(QKeyEvent *event) {
+  if (event->key() == Qt::Key_Escape) {
+    this->close();
+  }
+  QWidget::keyPressEvent(event);
+}
+
+QPoint radialWindow::get_cpos() {
+  const std::string sockpath =
+      std::string(std::getenv("XDG_RUNTIME_DIR")) + "/hypr/" +
+      std::getenv("HYPRLAND_INSTANCE_SIGNATURE") + "/.socket.sock";
+  QLocalSocket socket;
+  socket.connectToServer(QString().fromStdString(sockpath));
+
+  if (!socket.waitForConnected(100)) {
+    qWarning() << "IPC Connect Failed, defaulting to 0,0: "
+               << socket.errorString();
+    return QPoint(0, 0);
+  }
+  socket.write("monitors");
+  socket.flush();
+  QByteArray response;
+  while (socket.state() == QLocalSocket::ConnectedState ||
+         socket.bytesAvailable() > 0) {
+    if (socket.waitForReadyRead(100)) {
+      response.append(socket.readAll());
+    } else {
+      break; // Hyprland closed the connection after sending the full reply
+    }
+  }
+  QList<QStringList> Monitor;
+  QList<QString> temp;
+  for (auto a : QString(response).split("\n")) {
+    if (a.isEmpty()) {
+      Monitor.append(temp);
+      temp.clear();
+    }
+    temp.append(a);
+  }
+  temp.clear();
+  Monitor += temp;
+  response.clear();
+  socket.connectToServer(QString().fromStdString(sockpath));
+  socket.write("cursorpos");
+  socket.flush();
+  while (socket.state() == QLocalSocket::ConnectedState ||
+         socket.bytesAvailable() > 0) {
+    if (socket.waitForReadyRead(100)) {
+      response.append(socket.readAll());
+    } else {
+      break; // Hyprland closed the connection after sending the full reply
+    }
+  }
+  QString pos = response;
+  for (auto a : Monitor) {
+    if (a.contains("\tfocused: yes")) {
+      auto value = a[1].split("at ")[1].split("x");
+      auto cursor = pos.split(", ");
+      return QPoint(value[0].toInt() + cursor[0].toInt(),
+                    value[1].toInt() + cursor[1].toInt());
+    }
+  }
+  return QPoint(0, 0);
+}
+void radialWindow::gencards(std::vector<option> options) {
+  for (uint x = 0; x < options.size(); x++) {
+    radialWindow::connect(
+        this->addCard(QString().fromStdString(options[x].name)),
+        &RadialCard::clicked, [opt = options[x]]() {
+          if (opt.command.compare("EXIT") == 0) {
+            QCoreApplication::quit();
+            exit(0);
+          }
+          QString cmd = QString::fromStdString(opt.command);
+          QStringList args =
+              QProcess::splitCommand(QString::fromStdString(opt.args));
+
+          if (!QProcess::startDetached(cmd, args)) {
+            qDebug() << "Failed to launch:" << cmd;
+            exit(1);
+          }
+          QCoreApplication::quit();
+          exit(0);
+        });
+  }
+}
