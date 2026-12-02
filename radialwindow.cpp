@@ -12,6 +12,7 @@
 #include <cmath>
 #include <iostream>
 #include <qcontainerfwd.h>
+#include <qguiapplication.h>
 #include <qlocalsocket.h>
 #include <qlogging.h>
 #include <qmargins.h>
@@ -30,9 +31,11 @@ radialWindow::radialWindow(QWidget *parent) : QWidget(parent) {
   this->createWinId();
   QPoint position = this->get_cpos();
   pos = position;
+  QScreen *actscreen = QGuiApplication::screenAt(pos);
   QWindow *winHandle = this->windowHandle();
 
   if (winHandle) {
+    winHandle->setScreen(actscreen);
     LayerShellQt::Window *layerWindow = LayerShellQt::Window::get(winHandle);
     if (layerWindow) {
       layerWindow->setLayer(LayerShellQt::Window::LayerTop);
@@ -229,6 +232,13 @@ QPoint radialWindow::get_cpos() {
   }
   temp.clear();
   Monitor += temp;
+  for (int x = 0; x < Monitor.size(); x++) {
+    if (Monitor[x].size() < 4 || Monitor[x].isEmpty()) {
+      Monitor.removeAt(x);
+    } else if (Monitor[x][0] == "") {
+      Monitor[x].pop_front();
+    }
+  }
   response.clear();
   socket.connectToServer(QString().fromStdString(sockpath));
   socket.write("cursorpos");
@@ -245,9 +255,10 @@ QPoint radialWindow::get_cpos() {
   for (auto a : Monitor) {
     if (a.contains("\tfocused: yes")) {
       auto value = a[1].split("at ")[1].split("x");
+      qDebug() << value;
       auto cursor = pos.split(", ");
-      return QPoint(value[0].toInt() + cursor[0].toInt(),
-                    value[1].toInt() + cursor[1].toInt());
+      return QPoint(cursor[0].toInt() - value[0].toInt(),
+                    cursor[1].toInt() - value[1].toInt());
     }
   }
   return QPoint(0, 0);
