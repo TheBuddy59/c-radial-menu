@@ -9,11 +9,11 @@ url="https://github.com/TheBuddy59/c-radial-menu"
 license=('GPL3') # Verify actual license in repo
 depends=('qt6-base' 'qt6-wayland')
 makedepends=('cmake' 'ninja' 'gcc')
-source=("${pkgname}-${pkgver}.tar.gz::https://github.com/TheBuddy59/${_reponame}/releases/download/v${pkgver}/crmenu-${pkgver}.tar.gz")
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v0.5.1.zip")
 sha256sums=('SKIP') # Replace with actual sha256sum
 
 build() {
-    cd "${srcdir}/"
+    cd "${srcdir}/${_reponame}-${pkgver}"
 
     cmake -B build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
@@ -22,7 +22,7 @@ build() {
 }
 
 package() {
-    cd "${srcdir}"
+    cd "${srcdir}/${_reponame}-${pkgver}"
 
     DESTDIR="${pkgdir}" cmake --install build
     
