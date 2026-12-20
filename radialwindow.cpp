@@ -12,10 +12,12 @@
 #include <cmath>
 #include <iostream>
 #include <qcontainerfwd.h>
+#include <qdebug.h>
 #include <qguiapplication.h>
 #include <qlocalsocket.h>
 #include <qlogging.h>
 #include <qmargins.h>
+#include <qnamespace.h>
 #include <qobject.h>
 #include <qpa/qplatformnativeinterface.h>
 #include <qpainterpath.h>
@@ -29,6 +31,7 @@ radialWindow::radialWindow(QWidget *parent) : QWidget(parent) {
   this->setWindowFlags(Qt::FramelessWindowHint);
   this->setFixedSize(150, 150);
   this->createWinId();
+  this->setWindowFlag(Qt::Popup);
   QPoint position = this->get_cpos();
   pos = position;
   QScreen *actscreen = QGuiApplication::screenAt(pos);
@@ -315,4 +318,9 @@ void radialWindow::gencards(std::vector<option> options) {
           }
         });
   }
+}
+void radialWindow::hideEvent(QHideEvent *event) {
+  QApplication::exit(0);
+  // backup
+  QWidget::hideEvent(event);
 }

@@ -3,6 +3,8 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <cmath>
+#include <qapplication.h>
+#include <qnamespace.h>
 #include <qpainter.h>
 #include <qpainterpath.h>
 
@@ -76,5 +78,7 @@ void RadialCard::leaveEvent(QEvent *) {
 void RadialCard::mouseReleaseEvent(QMouseEvent *event) {
   if (event->button() == Qt::LeftButton && rect().contains(event->pos())) {
     emit clicked();
+  } else if (event->button() == Qt::RightButton) {
+    QApplication::exit(0);
   }
 }

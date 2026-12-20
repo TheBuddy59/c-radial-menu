@@ -1,6 +1,7 @@
 #include "radialCard.h"
 #include <QWidget>
 #include <config.h>
+#include <qevent.h>
 #include <qwindow.h>
 #include <stack>
 #include <vector>
@@ -21,6 +22,7 @@ protected:
   void showEvent(QShowEvent *event) override;
   void keyPressEvent(QKeyEvent *event) override;
   void wheelEvent(QWheelEvent *event) override;
+  void hideEvent(QHideEvent *event) override;
 
 private:
   void initWaylandLayerShell();
