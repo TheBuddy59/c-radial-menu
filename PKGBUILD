@@ -1,7 +1,7 @@
 # Maintainer: TheBuddy59 TheSilvie59@gmail.com
 pkgname=crmenu
 _reponame=c-radial-menu
-pkgver=0.5
+pkgver=0.5.1
 pkgrel=1
 pkgdesc="A radial menu for Wayland/Hyprland written in C++/Qt"
 arch=('x86_64')
